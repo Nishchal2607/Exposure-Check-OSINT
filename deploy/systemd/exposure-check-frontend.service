@@ -1,0 +1,26 @@
+[Unit]
+Description=Exposure-Check-OSINT frontend (Next.js)
+After=network.target
+
+[Service]
+Type=simple
+# Adjust to wherever you deployed frontend/.next/standalone (the output of
+# `npm run build` with output: 'standalone' set in next.config.js — already
+# set in this project).
+WorkingDirectory=/opt/exposure-check-osint/frontend/.next/standalone
+ExecStart=/usr/bin/node server.js
+Restart=on-failure
+RestartSec=3
+User=www-data
+Group=www-data
+
+Environment=NODE_ENV=production
+Environment=PORT=3000
+Environment=HOSTNAME=127.0.0.1
+# The backend's address as reachable from this host — e.g. the backend's
+# Docker container published on 127.0.0.1:8080 (see DEPLOY.md), or a
+# php-fpm+nginx vhost you run yourself on another port/host.
+Environment=API_BASE_URL=http://127.0.0.1:8080
+
+[Install]
+WantedBy=multi-user.target
