@@ -173,7 +173,7 @@ class OsintCheckService
         if ($specs !== []) {
             $ua = (string) $this->settings->get(
                 'user_agent',
-                'Exposure-Check-OSINT/1.0 (+https://github.com/RanaKhan77/Exposure-Check-OSINT)'
+                'Exposure-Check-OSINT/1.0 (+https://github.com/nishanthsr07/Exposure-Check-OSINT)'
             );
             $responses = Http::pool(function (Pool $pool) use ($specs, $ua) {
                 $pending = [];

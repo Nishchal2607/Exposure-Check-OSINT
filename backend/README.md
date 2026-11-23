@@ -11,7 +11,7 @@
 
 ### Is your email, username, phone number or password leaked? Find out — self-hosted, keyless, no AI.
 
-[![CI](https://github.com/RanaKhan77/Exposure-Check-OSINT/actions/workflows/ci.yml/badge.svg)](https://github.com/RanaKhan77/Exposure-Check-OSINT/actions/workflows/ci.yml)
+[![CI](https://github.com/nishanthsr07/Exposure-Check-OSINT/actions/workflows/ci.yml/badge.svg)](https://github.com/nishanthsr07/Exposure-Check-OSINT/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![PHP 8.4+](https://img.shields.io/badge/PHP-8.4%20%7C%208.5-777BB4.svg)](composer.json)
 [![No AI](https://img.shields.io/badge/verdicts-deterministic%20%C2%B7%20zero%20AI-22D3EE.svg)](#-why-no-ai-is-a-feature)
@@ -62,7 +62,7 @@ by design (`j***h@gmail.com`), every source verdict in one table, one click to P
 ## 🚀 Quick Start
 
 ```bash
-git clone https://github.com/RanaKhan77/Exposure-Check-OSINT.git
+git clone https://github.com/nishanthsr07/Exposure-Check-OSINT.git
 cd Exposure-Check-OSINT
 ./install.sh
 ```

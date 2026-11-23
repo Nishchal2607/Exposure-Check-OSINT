@@ -21,7 +21,7 @@ class SettingsService
         // result cache TTL (seconds)
         'cache_ttl_seconds' => 1800,
         // honest User-Agent sent to every OSINT source
-        'user_agent' => 'Exposure-Check-OSINT/1.0 (+https://github.com/RanaKhan77/Exposure-Check-OSINT)',
+        'user_agent' => 'Exposure-Check-OSINT/1.0 (+https://github.com/nishanthsr07/Exposure-Check-OSINT)',
         // per-source enable/disable: sources.<key>.enabled => bool
         // (absent = enabled; the Settings page writes explicit flags)
     ];

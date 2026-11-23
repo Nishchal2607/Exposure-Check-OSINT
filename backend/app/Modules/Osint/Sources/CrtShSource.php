@@ -88,7 +88,7 @@ class CrtShSource implements OsintSource
             return '2mny-trace/1.0 (+https://2mny.com)';
         }
 
-        return 'Exposure-Check-OSINT/1.8 (+https://github.com/RanaKhan77/Exposure-Check-OSINT)';
+        return 'Exposure-Check-OSINT/1.8 (+https://github.com/nishanthsr07/Exposure-Check-OSINT)';
     }
 
     public function parse(string $type, string $identifier, array $responses): array

@@ -3,7 +3,7 @@
 ## Quick start (Docker, recommended)
 
 ```bash
-git clone https://github.com/RanaKhan77/Exposure-Check-OSINT.git
+git clone https://github.com/nishanthsr07/Exposure-Check-OSINT.git
 cd Exposure-Check-OSINT
 ./install.sh            # builds + boots one container, generates your password
 ```
@@ -58,7 +58,7 @@ Then set `APP_URL=https://exposure.example.com` in `.env` so generated links are
 ## Without Docker (PHP 8.4+ on a VPS)
 
 ```bash
-git clone https://github.com/RanaKhan77/Exposure-Check-OSINT.git && cd Exposure-Check-OSINT
+git clone https://github.com/nishanthsr07/Exposure-Check-OSINT.git && cd Exposure-Check-OSINT
 composer install --no-dev --optimize-autoloader
 cp .env.example .env
 php artisan key:generate

@@ -2,7 +2,7 @@
 # ============================================================================
 # Exposure-Check-OSINT (Community Edition) — one-command setup
 #
-#   git clone https://github.com/RanaKhan77/Exposure-Check-OSINT.git
+#   git clone https://github.com/nishanthsr07/Exposure-Check-OSINT.git
 #   cd Exposure-Check-OSINT
 #   ./install.sh
 #

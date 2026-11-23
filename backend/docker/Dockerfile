@@ -15,7 +15,7 @@ LABEL org.opencontainers.image.title="Exposure-Check-OSINT"
 LABEL org.opencontainers.image.description="Self-hosted personal exposure checker (email/username/phone/password/IP) — 26 keyless OSINT sources, no AI"
 LABEL org.opencontainers.image.version="1.8.4"
 LABEL org.opencontainers.image.licenses="Apache-2.0"
-LABEL org.opencontainers.image.source="https://github.com/RanaKhan77/Exposure-Check-OSINT"
+LABEL org.opencontainers.image.source="https://github.com/nishanthsr07/Exposure-Check-OSINT"
 
 # ---- PHP extensions ---------------------------------------------------------
 # pdo_sqlite + sqlite3 are compiled into the official php image by default
