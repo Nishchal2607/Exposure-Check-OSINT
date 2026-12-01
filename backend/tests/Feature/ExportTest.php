@@ -66,14 +66,14 @@ class ExportTest extends TestCase
     public function testExportsRequireAdminSession(): void
     {
         $check = $this->makeCheck();
-        $this->get(route('report.export', [$check, 'json']))->assertRedirect(route('login'));
-        $this->get(route('report.export', [$check, 'csv']))->assertRedirect(route('login'));
+        $this->get(route('report.export', [$check, 'json']))->assertUnauthorized();
+        $this->get(route('report.export', [$check, 'csv']))->assertUnauthorized();
     }
 
     public function testJsonExportDownloadsFullStructureWithoutCredentials(): void
     {
         $check = $this->makeCheck();
-        $this->post('/login', ['password' => 'test-password-123']);
+        $this->signIn();
 
         $resp = $this->get(route('report.export', [$check, 'json']));
         $resp->assertOk();
@@ -100,7 +100,7 @@ class ExportTest extends TestCase
     public function testCsvExportIsOneRowPerSourceWithBom(): void
     {
         $check = $this->makeCheck();
-        $this->post('/login', ['password' => 'test-password-123']);
+        $this->signIn();
 
         $resp = $this->get(route('report.export', [$check, 'csv']));
         $resp->assertOk();
@@ -131,7 +131,7 @@ class ExportTest extends TestCase
             'exposure_score' => null,
             'results' => null,
         ]);
-        $this->post('/login', ['password' => 'test-password-123']);
+        $this->signIn();
 
         $csv = $this->get(route('report.export', [$check, 'csv']))->streamedContent();
         $this->assertStringContainsString('(none stored)', $csv);
@@ -145,7 +145,12 @@ class ExportTest extends TestCase
     public function testUnknownFormatIs404(): void
     {
         $check = $this->makeCheck();
-        $this->post('/login', ['password' => 'test-password-123']);
+        $this->signIn();
         $this->get('/report/' . $check->id . '/export/xml')->assertNotFound();
+    }
+
+    private function signIn(): void
+    {
+        $this->postJson('/api/login', ['password' => 'test-password-123'])->assertOk();
     }
 }

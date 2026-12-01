@@ -18,6 +18,7 @@ use App\Modules\Osint\Sources\HudsonRockSource;
 use App\Modules\Osint\Sources\IpapiIsSource;
 use App\Modules\Osint\Sources\KeybaseSource;
 use App\Modules\Osint\Sources\KickboxDisposableSource;
+use App\Modules\Osint\Sources\LeakCheckSource;
 use App\Modules\Osint\Sources\MailcheckSource;
 use App\Modules\Osint\Sources\MaigretSource;
 use App\Modules\Osint\Sources\OsintSource;
@@ -46,7 +47,7 @@ use Illuminate\Support\Facades\Log;
  *     infrastructure footprint only — CT-log subdomain history and
  *     registry data. Website vulnerability scanning stays in the
  *     Website Vulnerability Scanner CE.
- *   - Keyless sources only (25). The owner-keyed source of the hosted
+ *   - Keyless sources only. The owner-keyed source of the hosted
  *     product is NOT shipped here.
  *   - No Trace-Pro / billing logic anywhere in the CE.
  *
@@ -71,6 +72,7 @@ class OsintCheckService
         MaigretSource::class,
         SiteProbeSource::class,
         XposedOrNotSource::class,
+        LeakCheckSource::class,
         ProxyNovaCombSource::class,
         PwnedPasswordsSource::class,
         MailcheckSource::class,
@@ -155,7 +157,11 @@ class OsintCheckService
         $cacheKey = 'osint.check.v1:' . sha1($type . '|' . $identifier);
         $cached = Cache::get($cacheKey);
         if (is_array($cached)) {
-            return $cached;
+            if ((int) ($cached['summary']['sources_assessed'] ?? 0) > 0) {
+                return $cached;
+            }
+
+            Cache::forget($cacheKey);
         }
 
         $sources = $this->activeSources($type);
@@ -283,7 +289,9 @@ class OsintCheckService
             ],
         ];
 
-        Cache::put($cacheKey, $payload, $cacheTtl);
+        if ($assessed > 0) {
+            Cache::put($cacheKey, $payload, $cacheTtl);
+        }
 
         return $payload;
     }

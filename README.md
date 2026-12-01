@@ -24,7 +24,7 @@ Every page from the original app has a React equivalent:
 | `report.blade.php`      | `frontend/app/report/[id]`   |
 
 All check/report/history/settings/license logic still lives in `backend/`
-(PHP controllers, services, the 26 OSINT source adapters, the database) —
+(PHP controllers, services, the 27 OSINT source adapters, the database) —
 only the **presentation layer** changed. The backend's `/api/check`
 endpoint and its business logic were not touched.
 

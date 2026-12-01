@@ -4,14 +4,16 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Modules\Osint\OsintCheckService;
+use App\Services\CommunityLicenseService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request as ClientRequest;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 /**
- * End-to-end smoke coverage for the flows the security review proved were
- * untested (PHASEA-CODE-REVIEW, 2026-10-21). Each test pins one regression
- * class: dead scripts (C1), unreachable password checks (C2), config-cached
- * login (C3), license 500 on fresh install (C5), settings toggles (H1).
+ * Smoke coverage for the JSON API consumed by the Next.js frontend.
  */
 class SmokeFlowTest extends TestCase
 {
@@ -23,86 +25,154 @@ class SmokeFlowTest extends TestCase
         config(['app.admin_password' => 'test-password-123']);
     }
 
-    public function testLoginPageRenders(): void
+    public function testHealthAndSessionEndpointsArePublic(): void
     {
-        $resp = $this->get('/login');
-        $resp->assertOk();
-        $resp->assertSee('Admin password', false);
+        $this->getJson('/up')->assertOk()->assertJson(['ok' => true]);
+        $this->getJson('/api/session')->assertOk()->assertJson(['authenticated' => false]);
     }
 
-    public function testLoginWorksWithConfiguredPasswordAndRejectsWrongOne(): void
+    public function testLoginAndLogoutManageTheAdminSession(): void
     {
-        $this->post('/login', ['password' => 'wrong'])
-            ->assertSessionHasErrors('password');
+        $this->postJson('/api/login', ['password' => 'wrong'])
+            ->assertUnauthorized()
+            ->assertJson(['ok' => false]);
 
-        $this->post('/login', ['password' => 'test-password-123'])
-            ->assertRedirect(route('dashboard'));
+        $this->postJson('/api/login', ['password' => 'test-password-123'])
+            ->assertOk()
+            ->assertJson(['ok' => true]);
+        $this->getJson('/api/session')->assertOk()->assertJson(['authenticated' => true]);
 
-        $this->get(route('dashboard'))->assertOk();
+        $this->postJson('/api/logout')->assertOk()->assertJson(['ok' => true]);
+        $this->getJson('/api/session')->assertOk()->assertJson(['authenticated' => false]);
     }
 
-    public function testDashboardRendersItsScriptAndTypeTabs(): void
+    public function testDashboardAndSettingsReturnFrontendBootstrapData(): void
     {
-        $this->post('/login', ['password' => 'test-password-123']);
-        $resp = $this->get(route('dashboard'));
+        Http::fake(['*' => Http::response('[]', 200)]);
+        $this->signIn();
 
-        // C1 regression: the @push('scripts') block must actually render
-        $resp->assertSee("addEventListener('submit'", false);
-        // C2 regression: password must be an explicit tab
-        $resp->assertSee('data-type="password"', false);
-        $resp->assertSee('ox-tab', false);
-        // honest source count — derived from the registry so adding a source
-        // never breaks CI (v1.2.0 lesson: hardcoded "18" failed after BotCidr)
-        $resp->assertSee(count(\App\Modules\Osint\OsintCheckService::SOURCES) . ' keyless sources');
+        $dashboard = $this->getJson('/api/dashboard?q=example.com')
+            ->assertOk()
+            ->assertJsonPath('initialType', 'domain')
+            ->assertJsonPath('initialQuery', 'example.com');
+        $this->assertCount(count(OsintCheckService::SOURCES), $dashboard->json('sources'));
+
+        $settings = $this->getJson('/api/settings')
+            ->assertOk()
+            ->assertJsonStructure(['ok', 'values', 'sources']);
+        $this->assertCount(count(OsintCheckService::SOURCES), $settings->json('sources'));
     }
 
-    public function testApiCheckAcceptsFiveHexPasswordPrefix(): void
+    public function testCheckApiValidatesInputsAndPreservesPasswordKAnonymity(): void
     {
-        $this->post('/login', ['password' => 'test-password-123']);
+        Http::fake(['*' => Http::response('AABBCCDDEEFF00112233445566778899:2', 200)]);
+        $this->signIn();
 
-        // C5 regression: fresh install must NOT 500 while creating the
-        // license row (installId file read). A 40-hex prefix must be REJECTED
-        // (the k-anonymity contract).
-        $this->postJson('/api/check', ['type' => 'password', 'prefix' => str_repeat('A', 40)])
-            ->assertStatus(422);
+        $this->postJson('/api/check', [
+            'type' => 'password',
+            'prefix' => str_repeat('A', 40),
+        ])->assertUnprocessable();
 
-        $resp = $this->postJson('/api/check', ['type' => 'password', 'prefix' => '21BD1']);
-        // 200 (fetched + client-match payload) or honest 429 burst/quota - never 422/500
-        $this->assertContains($resp->status(), [200, 429], 'password 5-hex check failed: ' . $resp->status());
-        if ($resp->status() === 200) {
-            $this->assertTrue($resp->json('ok'));
+        $this->postJson('/api/check', ['type' => 'email', 'q' => 'not-an-email'])
+            ->assertUnprocessable();
+        $this->postJson('/api/check', ['type' => 'domain', 'q' => 'not a domain'])
+            ->assertUnprocessable();
+
+        $response = $this->postJson('/api/check', [
+            'type' => 'password',
+            'prefix' => '21bd1',
+        ])->assertOk()->assertJsonPath('check.type', 'password');
+
+        $this->assertSame(
+            '21BD1',
+            $response->json('check.sources.0.data.range')
+        );
+        Http::assertSent(fn (ClientRequest $request) => $request->url() === 'https://api.pwnedpasswords.com/range/21BD1'
+            && $request->hasHeader('Add-Padding', 'true'));
+    }
+
+    public function testValidEmailRunsThroughTheEmailSources(): void
+    {
+        Http::fake(['*' => Http::response('{}', 200)]);
+        $this->signIn();
+
+        $response = $this->postJson('/api/check', [
+            'type' => 'email',
+            'q' => 'test@example.com',
+        ])->assertOk()->assertJsonPath('check.type', 'email');
+
+        $this->assertGreaterThan(0, $response->json('check.summary.sources_supporting'));
+        $this->assertSame(
+            count(app(OsintCheckService::class)->activeSources('email')),
+            count($response->json('check.sources'))
+        );
+        $this->assertSame('t***t@example.com', $response->json('check.identifier_masked'));
+        Http::assertSent(fn (ClientRequest $request) => str_contains($request->url(), 'api.xposedornot.com/v1/breach-analytics'));
+    }
+
+    public function testAllUnavailableCachedEmailCheckIsRetried(): void
+    {
+        $email = 'cache-retry@example.com';
+        $cacheKey = 'osint.check.v1:' . sha1('email|' . $email);
+        Cache::put($cacheKey, [
+            'type' => 'email',
+            'sources' => [],
+            'summary' => ['sources_assessed' => 0],
+        ], 1800);
+        Http::fake(['*' => Http::response(['success' => false, 'error' => 'Not found'], 200)]);
+        $this->signIn();
+
+        try {
+            $response = $this->postJson('/api/check', [
+                'type' => 'email',
+                'q' => $email,
+            ])->assertOk();
+
+            Http::assertSent(fn (ClientRequest $request) => str_contains($request->url(), 'leakcheck.io/api/public'));
+            $leakCheck = collect($response->json('check.sources'))->firstWhere('key', 'leakcheck');
+            $this->assertSame('clean', $leakCheck['status']);
+        } finally {
+            Cache::forget($cacheKey);
         }
     }
 
-    public function testApiCheckRejectsBadIdentifier(): void
+    public function testProtectedEndpointsRequireAnAdminSession(): void
     {
-        $this->post('/login', ['password' => 'test-password-123']);
-        $this->postJson('/api/check', ['type' => 'email', 'q' => 'not-an-email'])
-            ->assertStatus(422);
-        // v1.3.0: the domain type is accepted (public infra footprint:
-        // CT-log history + registry data). A malformed domain still 422s.
-        $this->postJson('/api/check', ['type' => 'domain', 'q' => 'not a domain'])
-            ->assertStatus(422);
-        $resp = $this->postJson('/api/check', ['type' => 'domain', 'q' => 'example.com']);
-        $this->assertContains($resp->status(), [200, 429], 'domain check failed: ' . $resp->status());
+        $this->getJson('/api/dashboard')->assertUnauthorized();
+        $this->postJson('/api/check', ['type' => 'password', 'prefix' => '21BD1'])
+            ->assertUnauthorized();
     }
 
-    public function testSettingsPageRendersRealCheckedAttributes(): void
+    public function testLicenseInstallIdIsPersistedOnFirstUse(): void
     {
-        $this->post('/login', ['password' => 'test-password-123']);
-        $resp = $this->get(route('settings'));
-        $resp->assertOk();
+        $originalStoragePath = app()->storagePath();
+        $temporaryStoragePath = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'exposure-check-' . bin2hex(random_bytes(8));
+        $temporaryAppPath = $temporaryStoragePath . DIRECTORY_SEPARATOR . 'app';
+        $this->assertTrue(mkdir($temporaryAppPath, 0700, true));
 
-        // H1 regression: no junk "checked(...)" attribute; real checked attrs
-        $this->assertStringNotContainsString('checked(@checked', $resp->getContent());
-        $this->assertStringContainsString('checked', $resp->getContent());
+        app()->useStoragePath($temporaryStoragePath);
+        config(['license.install_id' => '']);
+
+        try {
+            $license = app(CommunityLicenseService::class);
+            $installId = $license->installId();
+
+            $this->assertMatchesRegularExpression('/^EC-[A-F0-9]{20}$/', $installId);
+            $this->assertSame($installId, $license->installId());
+            $this->assertSame(
+                'LICENSE_INSTALL_ID=' . $installId,
+                trim((string) file_get_contents($temporaryAppPath . DIRECTORY_SEPARATOR . 'license-install-id'))
+            );
+        } finally {
+            app()->useStoragePath($originalStoragePath);
+            unlink($temporaryAppPath . DIRECTORY_SEPARATOR . 'license-install-id');
+            rmdir($temporaryAppPath);
+            rmdir($temporaryStoragePath);
+        }
     }
 
-    public function testLicensePageRendersOnFreshInstall(): void
+    private function signIn(): void
     {
-        $this->post('/login', ['password' => 'test-password-123']);
-        $this->get(route('license'))
-            ->assertOk()
-            ->assertSee('2MNY-EC-', false); // CE key format for this product
+        $this->postJson('/api/login', ['password' => 'test-password-123'])->assertOk();
     }
 }

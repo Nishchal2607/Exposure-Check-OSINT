@@ -266,7 +266,7 @@ class CommunityLicenseService
     {
         try {
             $path = $this->installIdFile();
-            $lines = file($path, FILE_IGNORE_NEW_LINES) ?: [];
+            $lines = is_file($path) ? (file($path, FILE_IGNORE_NEW_LINES) ?: []) : [];
             $found = false;
             foreach ($lines as $i => $ln) {
                 if (str_starts_with($ln, $key . '=')) {
