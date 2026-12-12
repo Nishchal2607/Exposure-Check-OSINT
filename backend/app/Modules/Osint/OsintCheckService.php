@@ -193,9 +193,9 @@ class OsintCheckService
                     }
                     $p = $p->withHeaders($headers);
                     if (strtoupper($spec['method']) === 'POST') {
-                        $pending[] = $p->post($spec['url'], $spec['body'] ?? []);
+                        $pending[$spec['name']] = $p->post($spec['url'], $spec['body'] ?? []);
                     } else {
-                        $pending[] = $p->get($spec['url']);
+                        $pending[$spec['name']] = $p->get($spec['url']);
                     }
                 }
 
