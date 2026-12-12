@@ -104,18 +104,16 @@ class SiteProbeSource implements OsintSource
         foreach ($this->registrySites() as $site) {
             $name = $site['name'];
             $probe = $responses['probe:' . $name] ?? null;
-            if ($probe === null) {
+            $probe = $responses['probe:' . $name] ?? null;
+            if (!$probe instanceof \Illuminate\Http\Client\Response) {
                 $unavailable++;
-                continue;
+                 continue;
             }
 
-            // fresh decoy verdict (from this check's bounded decoy fetch)
+        // fresh decoy verdict (from this check's bounded decoy fetch)
             $decoy = $responses['decoy:' . $name] ?? null;
-            if ($decoy !== null) {
-                // A site that "finds" the clearly-nonexistent decoy username is
-                // unreliable - cache that string verdict (same contract as
-                // SiteHealthCommand; everything else stays uncached for re-probe).
-                $this->cacheDecoy($site, $this->classify($site, $decoy) === true ? 'unreliable' : null);
+            if ($decoy instanceof \Illuminate\Http\Client\Response) {
+            $this->cacheDecoy($site, $this->classify($site, $decoy) === true ? 'unreliable' : null);
             }
 
             $decoyVerdict = $this->decoyVerdict($site);
